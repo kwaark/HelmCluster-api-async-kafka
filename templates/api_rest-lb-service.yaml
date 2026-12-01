@@ -5,10 +5,10 @@ metadata:
   labels:
     app: api-rest
 spec:
-  type: NodePort
+  type: {{ .Values.apiRest.service.type }}
   ports:
     - name: http
-      port: 443
+      port: {{ .Values.apiRest.service.port }}
       targetPort: 8000
   selector:
     app: api-rest

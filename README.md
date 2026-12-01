@@ -13,7 +13,38 @@ It is the Kubernetes version of the Docker Compose stack in [Cluster-Compose](ht
 | `kafka`        | Deployment + Service    | `bitnami/kafka:latest`     | ClusterIP, 9092                  |
 | `zookeeper`    | Deployment + Service    | `bitnami/zookeeper:latest` | ClusterIP, 2181                  |
 
-The API container has CPU and memory **requests and limits** (100m / 128Mi requested, 1 CPU / 256Mi max), so the scheduler can place it correctly and one pod cannot starve the node. The API reaches Kafka through its Service name (`BROKER_URL=kafka:9092`).
+The API and the worker have CPU and memory **requests and limits** (100m / 128Mi requested, 1 CPU / 256Mi max by default), so the scheduler can place them correctly and one pod cannot starve the node. Both reach Kafka through its Service name (`kafka:9092`).
+
+## Configuration
+
+Image repositories and tags, replica counts, the API service type and port, service ports and container resources all come from [`values.yaml`](values.yaml). Override them per environment without touching the templates:
+
+```bash
+# deploy a new API version with 2 replicas
+helm upgrade my-cluster . --set apiRest.image.tag=v1.1 --set apiRest.replicas=2
+
+# or keep an environment's settings in a file
+helm upgrade my-cluster . -f values-prod.yaml
+```
+
+| Key                           | Default               |
+|-------------------------------|-----------------------|
+| `apiRest.image.repository`    | `kwaark/api_rest`     |
+| `apiRest.image.tag`           | `v1.0`                |
+| `apiRest.replicas`            | `1`                   |
+| `apiRest.service.type`        | `NodePort`            |
+| `apiRest.service.port`        | `443`                 |
+| `apiRest.resources`           | 100m/128Mi → 1/256Mi  |
+| `asyncWorker.image.repository`| `kwaark/async_worker` |
+| `asyncWorker.image.tag`       | `v1.0`                |
+| `asyncWorker.replicas`        | `1`                   |
+| `asyncWorker.resources`       | 100m/128Mi → 1/256Mi  |
+| `kafka.image.repository`      | `bitnami/kafka`       |
+| `kafka.image.tag`             | `latest`              |
+| `kafka.service.port`          | `9092`                |
+| `zookeeper.image.repository`  | `bitnami/zookeeper`   |
+| `zookeeper.image.tag`         | `latest`              |
+| `zookeeper.service.port`      | `2181`                |
 
 ```
 templates/
@@ -61,7 +92,6 @@ kubectl logs deploy/async-worker -f    # see the worker receive it
 
 ## Possible next steps
 
-- Move image tags, replica counts and service types into `values.yaml` so each environment can override them.
 - Pin Kafka and Zookeeper to fixed versions instead of `latest`.
 - Run Kafka as a StatefulSet with a PersistentVolume, and add readiness/liveness probes to every Deployment.
 

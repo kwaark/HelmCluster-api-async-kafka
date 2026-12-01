@@ -4,7 +4,7 @@ metadata:
   name: zookeeper
 spec:
   ports:
-  - port: 2181
+  - port: {{ .Values.zookeeper.service.port }}
     targetPort: 2181
   selector:
     app: zookeeper

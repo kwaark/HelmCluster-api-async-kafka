@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: api-rest
 spec:
-  replicas: 1
+  replicas: {{ .Values.apiRest.replicas }}
   selector:
     matchLabels:
       app: api-rest
@@ -14,16 +14,11 @@ spec:
     spec:
       containers:
         - name: api-rest
-          image: "kwaark/api_rest:v1.0"
+          image: "{{ .Values.apiRest.image.repository }}:{{ .Values.apiRest.image.tag }}"
           env:
             - name: BROKER_URL
               value: "kafka:9092"
           ports:
             - containerPort: 8000
           resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "1"
-              memory: "256Mi"
+            {{- toYaml .Values.apiRest.resources | nindent 12 }}

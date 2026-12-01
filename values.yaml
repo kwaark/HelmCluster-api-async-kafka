@@ -1,0 +1,44 @@
+# Default values. Override per environment with -f my-values.yaml or --set.
+
+apiRest:
+  replicas: 1
+  image:
+    repository: kwaark/api_rest
+    tag: v1.0
+  service:
+    type: NodePort
+    port: 443
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 256Mi
+
+asyncWorker:
+  replicas: 1
+  image:
+    repository: kwaark/async_worker
+    tag: v1.0
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 256Mi
+
+kafka:
+  image:
+    repository: bitnami/kafka
+    tag: latest
+  service:
+    port: 9092
+
+zookeeper:
+  image:
+    repository: bitnami/zookeeper
+    tag: latest
+  service:
+    port: 2181

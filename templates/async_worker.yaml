@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: async-worker
 spec:
-  replicas: 1
+  replicas: {{ .Values.asyncWorker.replicas }}
   selector:
     matchLabels:
       app: async-worker
@@ -14,14 +14,9 @@ spec:
     spec:
       containers:
         - name: async-worker
-          image: "kwaark/async_worker:v1.0"
+          image: "{{ .Values.asyncWorker.image.repository }}:{{ .Values.asyncWorker.image.tag }}"
           env:
             - name: BROKER_URL
               value: "kafka://kafka:9092"
           resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "1"
-              memory: "256Mi"
+            {{- toYaml .Values.asyncWorker.resources | nindent 12 }}
