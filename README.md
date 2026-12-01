@@ -1,74 +1,70 @@
-# Helm Chart para API REST & Async Worker
-##### Este Helm chart instala a aplicação API REST e o Async Worker em um cluster Kubernetes.
+# Helm chart: REST API + async worker + Kafka on Kubernetes
 
-## Pré-requisitos
-Kubernetes 1.19+  
-minikube v1.30.1+  
-Helm 3.0+  
+A Helm chart that deploys an event-driven system to Kubernetes: a **FastAPI REST API** publishes events to **Kafka**, and an **async worker** consumes them. Zookeeper runs alongside Kafka.
 
-## Instalação
-Para instalar o chart com o nome de meu-release:
+It is the Kubernetes version of the Docker Compose stack in [Cluster-Compose](https://github.com/kwaark/Cluster-Compose). The application images are built and pushed to Docker Hub by GitHub Actions in the [api_rest](https://github.com/kwaark/api_rest) and [async_worker](https://github.com/kwaark/async_worker) repositories.
+
+## What gets deployed
+
+| Component      | Kind                    | Image                      | Exposure                         |
+|----------------|-------------------------|----------------------------|----------------------------------|
+| `api-rest`     | Deployment + Service    | `kwaark/api_rest:v1.0`     | NodePort, port 443 → container 8000 |
+| `async-worker` | Deployment              | `kwaark/async_worker:v1.0` | Internal only                    |
+| `kafka`        | Deployment + Service    | `bitnami/kafka:latest`     | ClusterIP, 9092                  |
+| `zookeeper`    | Deployment + Service    | `bitnami/zookeeper:latest` | ClusterIP, 2181                  |
+
+The API container has CPU and memory **requests and limits** (100m / 128Mi requested, 1 CPU / 256Mi max), so the scheduler can place it correctly and one pod cannot starve the node. The API reaches Kafka through its Service name (`BROKER_URL=kafka:9092`).
 
 ```
-helm install meu-release path/to/chart-directory
+templates/
+├── api_rest.yaml               # API Deployment (resources, env)
+├── api_rest-lb-service.yaml    # API Service (NodePort)
+├── async_worker.yaml           # Worker Deployment
+├── kafka.yaml                  # Kafka Deployment
+├── kafka-service.yaml          # Kafka Service (ClusterIP)
+├── zookeeper.yaml              # Zookeeper Deployment
+└── zookeeper-service.yaml      # Zookeeper Service (ClusterIP)
 ```
 
-O comando acima instala a aplicação no Kubernetes cluster com os valores padrão de configuração.
+## Requirements
 
-## Valores dos pods
+- Kubernetes 1.19+ (tested on minikube 1.30+)
+- Helm 3
 
-| Parâmetro                     | Descrição                             | Valor Padrão               |
-|-------------------------------|---------------------------------------|----------------------------|
-| `apiRest.image.repository`    | Imagem Docker da API REST             | `kwaark/api_rest`          |
-| `apiRest.image.tag`           | Tag da imagem Docker                  | `v1.0`                     |
-| `asyncWorker.image.repository`| Imagem Docker do Async Worker         | `kwaark/async_worker`      |
-| `asyncWorker.image.tag`       | Tag da imagem Docker                  | `v1.0`                     |
-| `kafka.image.repository`      | Imagem Docker do Kafka                | `bitnami/kafka`            |
-| `kafka.image.tag`             | Tag da imagem Docker                  | `latest`                   |
-| `zookeeper.image.repository`  | Imagem Docker do Zookeeper            | `bitnami/zookeeper`        |
-| `zookeeper.image.tag`         | Tag da imagem Docker                  | `latest`                   |
-## Valores dos services
-| Parâmetro                     | Descrição                             | Valor Padrão               |
-|-------------------------------|---------------------------------------|----------------------------|
-| `apiRest.service.type`        | Tipo de serviço para expor a API REST | `NodePort`                 |
-| `apiRest.service.port`        | Porta para o serviço da API REST      | `443`                      |
-| `kafka.service.type`          | Tipo de serviço para expor o kafka    | `ClusterIP`                |
-| `kafka.service.port`          | Porta para o serviço kafka            | `9092`                     |
-| `zookeeper.service.type`      | Tipo de serviço para expor o zookeeper| `ClusterIP`                |
-| `zookeeper.service.port`      | Porta para o serviço zookeeper        | `2181`                     |
+## Install, upgrade, remove
 
+```bash
+git clone https://github.com/kwaark/HelmCluster-api-async-kafka.git
+cd HelmCluster-api-async-kafka
 
-
-## Comandos que podem ajudar:
-
-Navegue até a a pasta onde fica o Chart.yaml e use o comando para iniciar o cluster:
-```
-helm install meu-cluster .
-```
-Navegue até a a pasta onde fica o Chart.yaml e use o comando para atualizar o cluster:
-```
-helm upgrade meu-cluster .
-```
-Use esse comando para deletar o cluster:
-```
-helm delete meu-cluster
+helm install my-cluster .      # install
+helm upgrade my-cluster .      # apply changes
+helm uninstall my-cluster      # remove
 ```
 
-## Acessando a API REST
-Após a instalação, a API REST estará acessível dentro do cluster na porta do serviço api-rest.
+Check that everything is running:
 
-## Acessando a API REST Localmente:
-Use o comando para listar os services e pegar a porta do service API-REST:
-```
-kubectl get srv
-```
-Veja o ip do cluster:
-```
-minikube ip
+```bash
+kubectl get pods,svc
 ```
 
-Acesse a API no seu navegador:
-`[Link]:[porta]/items/[1]`
+## Calling the API
 
-exemplo:
-`http://192.168.49.2:32115/items/1`
+On minikube:
+
+```bash
+minikube service api-rest --url
+curl <url>/health
+curl "<url>/items/42?q=hello"          # publishes an event to Kafka
+kubectl logs deploy/async-worker -f    # see the worker receive it
+```
+
+## Possible next steps
+
+- Move image tags, replica counts and service types into `values.yaml` so each environment can override them.
+- Pin Kafka and Zookeeper to fixed versions instead of `latest`.
+- Run Kafka as a StatefulSet with a PersistentVolume, and add readiness/liveness probes to every Deployment.
+
+## Tech stack
+
+Kubernetes · Helm · Kafka · Zookeeper · Docker · Python · FastAPI · Faust · GitHub Actions · Docker Hub
